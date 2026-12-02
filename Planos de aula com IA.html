@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planos de aula com IA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Caveat:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE everyday: formação docente, clara e calorosa
+   IDEA caderno escolar corrigido: rascunho da IA a lápis, decisão do docente a caneta azul, margem vermelha
+   PICTURE o montador de prompt, que separa o que vai no Prompt 00 e o que vai no prompt de cada etapa
+   COLOUR papel branco, tinta quase preta, caneta azul, margem vermelha, grafite para a IA
+   TYPE Figtree (texto e títulos) + Caveat (anotação à mão) + JetBrains Mono (texto da IA)
+   LAYOUT apresentar = slides em tela cheia com conteúdo 16:9 escalado; estudar = página contínua que empilha abaixo de 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121419);--paper:light-dark(#ffffff,#181b22);--ink:light-dark(#16181d,#eceef3);--soft:light-dark(#4b5160,#aab1c0);--line:light-dark(#e2e4ea,#2c313c);--card:light-dark(#f6f7f9,#1f232c);--pen:light-dark(#1f4fd1,#7ea0ff);--red:light-dark(#d4361e,#ff7a63);--graf:light-dark(#4a505c,#b9bfcb);--iabg:light-dark(#f1f2f4,#22262f);--p1:light-dark(#1f4fd1,#7ea0ff);--p2:light-dark(#8a3b8f,#d79ad9);--p3:light-dark(#d4361e,#ff7a63);--p4:light-dark(#a8600c,#f0b25a);--k:1;--dx:48px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6vw,64px);font-weight:800}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:800}
+h3{font-size:19px;font-weight:800;letter-spacing:0}
+p{margin:0}
+.mao{font-family:Caveat,'Brush Script MT',cursive;font-weight:700;color:var(--pen);font-size:30px;line-height:1.1}
+.ia{font-family:'JetBrains Mono','Courier New',monospace;font-size:14px;line-height:1.6;color:var(--graf);background:var(--iabg);border:1.5px dashed var(--graf);border-radius:10px;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.soft{color:var(--soft)}
+
+/* barra e navegação */
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px max(16px,3vw);background:var(--bg);border-bottom:1px solid var(--line)}
+.bar b{font-size:16px}
+.modes{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--pen)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pen{background:var(--pen);border-color:var(--pen);color:#fff}
+.toc{display:flex;gap:6px 14px;flex-wrap:wrap;padding:10px max(16px,3vw) 10px max(64px,7vw);border-bottom:1px solid var(--line);font-size:15px}
+.toc a{color:var(--pen);text-decoration:none;flex:none}
+.toc a:hover{text-decoration:underline}
+.pnav,.progress,.over{display:none}
+
+/* slides: base comum */
+.slide{position:relative;background:var(--paper)}
+.slide::before{content:"";position:absolute;top:0;bottom:0;left:40px;width:2px;background:var(--red);opacity:.55}
+.in{display:flex;flex-direction:column;gap:22px}
+.dark{background:light-dark(#16181d,#0c0d11);color:#eceef3}
+.dark .soft{color:#b4bac7}
+.dark .mao{color:#8fb0ff}
+.dark::before{background:#ff7a63}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.cols4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.card.hi{border-color:var(--pen);background:color-mix(in srgb,var(--pen) 8%,var(--paper))}
+.card.alert{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--paper))}
+.n{font-family:Caveat,cursive;font-weight:700;font-size:34px;line-height:1;color:var(--pen)}
+.tag{font-size:13px;font-weight:800;color:var(--red)}
+ul.l{margin:0;padding-left:22px}
+ul.l li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:800}
+.scroll{overflow-x:auto}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.big{display:flex;flex-wrap:wrap;gap:18px 44px}
+.big p:first-child{font-size:clamp(44px,6vw,72px);font-weight:800;line-height:1;color:#8fb0ff}
+.err{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.err i{font-style:normal;font-family:Caveat,cursive;font-size:34px;line-height:1;color:var(--red)}
+
+/* modo estudar */
+body.study .slide{padding:clamp(32px,5vw,64px) max(16px,5vw) clamp(32px,5vw,64px) max(64px,7vw);border-bottom:1px solid var(--line)}
+body.study .slide.dark{border-bottom:0}
+body.study .slide::before{left:max(36px,4.5vw)}
+
+/* modo apresentar: fundo em tela cheia, conteúdo 1280x720 escalado */
+body.present{height:100vh;overflow:hidden}
+body.present .bar,body.present .toc,body.present .only-study{display:none}
+body.present .stagewrap{position:fixed;inset:0;overflow:hidden}
+body.present .slide{position:absolute;inset:0;display:none;align-items:center;justify-content:center;overflow:hidden}
+body.present .slide::before{left:max(20px,4vw)}
+body.present .slide.cur,body.present .slide.leaving{display:flex}
+body.present .slide.cur{z-index:2;animation:sFade .55s ease both}
+body.present .slide.leaving{z-index:1;animation:sOut .45s ease both}
+body.present .in{flex:none;width:1280px;height:720px;padding:40px 64px 56px 72px;justify-content:center;transform:scale(var(--k));font-size:20px}
+body.present .slide.cur .anim{animation:rise .65s cubic-bezier(.2,.75,.2,1) both;animation-delay:calc(var(--i,0) * 85ms + 140ms)}
+body.present h1{font-size:76px}
+body.present h2{font-size:46px}
+body.present h3{font-size:21px}
+body.present .ia{font-size:15px}
+body.present .mao{font-size:38px}
+@keyframes sFade{from{opacity:0}to{opacity:1}}
+@keyframes sOut{from{opacity:1}to{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translate(var(--dx),14px)}to{opacity:1;transform:none}}
+body.present .progress{display:block;position:fixed;top:0;left:0;height:4px;background:var(--pen);z-index:9;transition:width .4s ease}
+body.present .pnav{display:flex;position:fixed;right:16px;bottom:14px;z-index:9;gap:6px;align-items:center;padding:6px;border-radius:14px;background:color-mix(in srgb,var(--bg) 88%,transparent);border:1px solid var(--line);opacity:.35;transition:opacity .25s}
+body.present .pnav:hover,body.present .pnav:focus-within{opacity:1}
+.pnav button{min-height:40px;padding:6px 12px;font-size:14px}
+.prog{font-variant-numeric:tabular-nums;font-size:14px;color:var(--soft);min-width:56px;text-align:center}
+body.present .over.open{display:grid;position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 96%,transparent);padding:48px max(16px,5vw);grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;align-content:start;overflow:auto}
+.over button{min-height:96px;text-align:left;display:flex;flex-direction:column;gap:4px;align-items:flex-start;justify-content:flex-start}
+.over button small{font-family:Caveat,cursive;font-size:26px;color:var(--pen);line-height:1}
+.over button.here{border-color:var(--pen);border-width:2px}
+@media (prefers-reduced-motion:reduce){body.present .slide.cur,body.present .slide.leaving,body.present .slide.cur .anim{animation:none}}
+
+/* montador */
+.mhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.seg span{font-size:14px;color:var(--soft);margin-right:4px}
+.mont{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+.parts{display:flex;flex-direction:column;gap:9px}
+.grp{font-size:13px;font-weight:800;color:var(--soft);margin:2px 0 -2px}
+.part{border:1.5px solid var(--line);border-left:6px solid var(--c);border-radius:12px;padding:9px 12px;background:var(--card);display:flex;flex-direction:column;gap:7px}
+.part.off{opacity:.5}
+.part header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.part header label{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--c);cursor:pointer}
+.part header input{width:20px;height:20px;accent-color:var(--c)}
+.part header span{font-size:13px;color:var(--soft)}
+.part .txt{font-size:14px;color:var(--ink)}
+textarea{font:inherit;font-size:16px;width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);resize:vertical;min-height:90px}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px;font-size:14px}
+.rules label{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:28px}
+.rules input{width:16px;height:16px;accent-color:var(--p3);flex:none}
+.out{display:flex;flex-direction:column;gap:10px;position:sticky;top:76px}
+.meter{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.meter i{height:8px;border-radius:4px;background:var(--line)}
+.meter i.ok{background:var(--c)}
+.mlab{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:13px;font-weight:800;margin-top:-6px}
+.score{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px}
+#prev{position:relative;min-height:240px;max-height:520px;overflow:auto;font-size:13px;color:var(--ink);background:var(--iabg)}
+#prev .h{display:block;font-weight:600;color:var(--soft);margin:2px 0 4px}
+#prev .h+.h{margin-top:0}
+#prev .s1,#prev .s2,#prev .s3,#prev .s4{display:block;padding-left:10px;border-left:3px solid currentColor;margin:4px 0 10px}
+#prev .s1{color:var(--p1)}#prev .s2{color:var(--p2)}#prev .s3{color:var(--p3)}#prev .s4{color:var(--p4)}
+.hint{font-size:14px;min-height:20px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+body.present #s-prompt .in{gap:14px;padding-top:28px;padding-bottom:40px;justify-content:flex-start}
+body.present .part{padding:6px 10px;gap:4px}
+body.present textarea{min-height:0;height:64px;font-size:14px}
+body.present .rules{grid-template-columns:repeat(4,minmax(0,1fr));font-size:13px}
+body.present #prev{min-height:0;height:400px;max-height:none;font-size:12.5px}
+body.present .out{position:static}
+body.present .acts button{min-height:40px;padding:6px 12px;font-size:14px}
+
+/* kit */
+.kit{display:flex;flex-direction:column;gap:16px}
+.pr{border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.pr header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 8px 8px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.pr pre{margin:0;padding:14px 16px;font:13.5px/1.6 'JetBrains Mono','Courier New',monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.pr details summary{cursor:pointer;padding:10px 14px;font-weight:600;color:var(--pen)}
+.copied{background:var(--ink)!important;color:var(--bg)!important}
+
+@media (max-width:900px){.cols4{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.mont{grid-template-columns:minmax(0,1fr)}.out{position:static}}
+@media (max-width:600px){.cols2,.rules{grid-template-columns:minmax(0,1fr)}.cols4,.flow{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}body.study .slide{padding-left:44px}body.study .slide::before{left:22px}.toc{padding-left:16px}}
+</style>
+</head>
+<body class="study">
+<div class="bar">
+  <b>Planos de aula com IA</b>
+  <div class="modes">
+    <button id="mStudy" class="on" type="button">Estudar</button>
+    <button id="mPresent" type="button">Apresentar</button>
+  </div>
+</div>
+<nav class="toc" aria-label="Seções">
+  <a href="#s-capa">Início</a><a href="#s-lgpd">LGPD</a><a href="#s-prompt">Monte seu prompt</a><a href="#s-passos">7 passos</a><a href="#s-fluxo">O kit</a><a href="#s-erros">Erros da IA</a><a href="#s-checklist">Checklist</a><a href="#s-kit">Prompts para copiar</a>
+</nav>
+<div class="progress" id="bar"></div>
+
+<div class="stagewrap" id="deck">
+
+<section class="slide" id="s-capa" data-t="Capa"><div class="in">
+  <p class="tag">Oficina docente · ensino técnico</p>
+  <h1>Planos de aula com IA</h1>
+  <p class="soft" style="font-size:1.25em;max-width:30em">Como planejar com qualquer IA sem abrir mão da autoria docente</p>
+  <div class="cols2" style="align-items:end">
+    <p class="ia">PLANEJAMENTO DETALHADO – AULA 01
+Indicador: “Prepara produções da cozinha quente…”
+Atividade 1: demonstração…</p>
+    <p class="mao">a IA sugere.<br>você decide.</p>
+  </div>
+  <p class="soft">Profa. Ana Carolina Sartori · Prof. Me. Felipe A. Pires</p>
+</div></section>
+
+<section class="slide dark" id="s-decide" data-t="A IA sugere"><div class="in">
+  <h1>A IA sugere.<br><span style="color:#ff7a63">O docente decide.</span></h1>
+  <p class="soft" style="max-width:40em">A IA acelera o processo: organiza o PC, propõe atividades e estrutura o plano. O valor pedagógico está na mediação: selecionar, ajustar, contextualizar.</p>
+  <p class="mao">a IA acelera. o docente qualifica a decisão.</p>
+</div></section>
+
+<section class="slide" id="s-lgpd" data-t="O que nunca entra na IA"><div class="in">
+  <h2>O que nunca entra na IA</h2>
+  <div class="card alert"><h3>PO ou PC?</h3><p>O PO contém dados sensíveis: só pode ser enviado ao Copilot institucional. Para qualquer outra IA, envie apenas o PC.</p></div>
+  <div class="cols2">
+    <div class="card hi"><h3>Nunca digite</h3><ul class="l"><li>Nome, RA ou CPF de aluno</li><li>Saúde, laudos e deficiências</li><li>Notas e frequência individuais</li><li>Fotos e relatos de conflitos</li></ul></div>
+    <div class="card"><h3>Pode usar</h3><ul class="l"><li>O PC e a UC que você vai planejar</li><li>Perfil da turma, sem nomes</li><li>Recursos e ambientes disponíveis</li><li>O seu próprio rascunho de plano</li></ul></div>
+  </div>
+  <p class="soft">LGPD, Lei nº 13.709/2018. Saúde, religião, origem racial ou étnica, biometria, orientação sexual e opinião política são dados sensíveis, com proteção reforçada. Use sempre a conta institucional.</p>
+</div></section>
+
+<section class="slide" id="s-prompt" data-t="Monte seu prompt"><div class="in">
+  <div class="mhead">
+    <h2>Monte seu prompt como no kit</h2>
+    <div class="seg" id="seg"><span>Etapa:</span><button type="button" data-e="0" class="on">01</button><button type="button" data-e="1">02-A</button><button type="button" data-e="2">03</button></div>
+  </div>
+  <div class="mont">
+    <div class="parts">
+      <p class="grp">Vai no Prompt 00, colado uma vez</p>
+      <div class="part" style="--c:var(--p1)" id="pt1">
+        <header><label><input type="checkbox" id="on1">Papel</label><span>quem a IA deve ser</span></header>
+        <p class="txt" id="papel"></p>
+      </div>
+      <div class="part" style="--c:var(--p3)" id="pt3">
+        <header><label><input type="checkbox" id="on3">Regras</label><span>valem até o fim da conversa</span></header>
+        <div class="rules" id="rules"></div>
+      </div>
+      <p class="grp">Vai no prompt de cada etapa</p>
+      <div class="part" style="--c:var(--p2)" id="pt2">
+        <header><label><input type="checkbox" id="on2">Tarefa</label><span>o que fazer nesta etapa</span></header>
+        <textarea id="tarefa" aria-label="Tarefa"></textarea>
+      </div>
+      <div class="part" style="--c:var(--p4)" id="pt4">
+        <header><label><input type="checkbox" id="on4">Formato</label><span>o que entregar e como</span></header>
+        <textarea id="formato" aria-label="Formato"></textarea>
+      </div>
+    </div>
+    <div class="out">
+      <div class="score"><b id="cnt">0 de 4 partes</b><span class="soft" id="etq">exemplo: UC6 do Cozinheiro</span></div>
+      <div class="meter"><i style="--c:var(--p1)" id="m1"></i><i style="--c:var(--p3)" id="m3"></i><i style="--c:var(--p2)" id="m2"></i><i style="--c:var(--p4)" id="m4"></i></div>
+      <div class="mlab"><span style="color:var(--p1)">Papel</span><span style="color:var(--p3)">Regras</span><span style="color:var(--p2)">Tarefa</span><span style="color:var(--p4)">Formato</span></div>
+      <div class="ia" id="prev" aria-live="polite"></div>
+      <p class="hint" id="hint"></p>
+      <div class="acts">
+        <button type="button" class="pen" id="copyP">Copiar prompt</button>
+        <button type="button" id="allOn">Ligar tudo</button>
+        <button type="button" id="allOff">Desligar tudo</button>
+        <button type="button" id="reset">Voltar ao exemplo</button>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="slide" id="s-passos" data-t="Sete passos"><div class="in">
+  <h2>Sete passos para planejar uma aula</h2>
+  <div class="cols4">
+    <div class="card"><p class="n">1</p><h3>Elemento da competência</h3><p class="soft">O que será trabalhado</p></div>
+    <div class="card"><p class="n">2</p><h3>Intencionalidade</h3><p class="soft">Qual é o seu destino?</p></div>
+    <div class="card"><p class="n">3</p><h3>Problematização</h3><p class="soft">Como sensibilizar a turma para o tema</p></div>
+    <div class="card"><p class="n">4</p><h3>Estratégias</h3><p class="soft">Atividades e recursos</p></div>
+    <div class="card"><p class="n">5</p><h3>Fechamento</h3><p class="soft">Sistematize a aula</p></div>
+    <div class="card"><p class="n">6</p><h3>Acompanhamento</h3><p class="soft">Quem acompanha e quem precisa de suporte</p></div>
+    <div class="card hi"><p class="n">7</p><h3>Revisão crítica</h3><p class="soft">Releia tudo antes de usar</p></div>
+  </div>
+</div></section>
+
+<section class="slide" id="s-fluxo" data-t="O kit"><div class="in">
+  <h2>Cinco etapas, uma conversa</h2>
+  <div class="flow">
+    <div class="card"><p class="tag">Preparo</p><p class="n">00</p><h3>Regras</h3><p class="soft">Contrato da conversa, colado uma vez</p></div>
+    <div class="card"><p class="tag">Preparo</p><p class="n">01</p><h3>Análise do PC</h3><p class="soft">Elementos oficiais com códigos I1, C1, H1, A1</p></div>
+    <div class="card hi"><p class="tag">PCTD · coletivo</p><p class="n">02</p><h3>Plano geral</h3><p class="soft">02-A: SAs. 02-B: blocos por docente</p></div>
+    <div class="card"><p class="tag">Individual</p><p class="n">03</p><h3>Meu recorte</h3><p class="soft">7 passos e mapa de aulas</p></div>
+    <div class="card"><p class="tag">Individual</p><p class="n">04</p><h3>Aula a aula</h3><p class="soft">Uma aula por resposta: CONTINUAR</p></div>
+  </div>
+  <p class="mao">a cada etapa: confira antes de seguir.</p>
+  <p class="soft">A etapa 02 é o material do PCTD. Do 03 em diante, o planejamento é individual. As revisões do PCTD durante o curso são da equipe, sem IA.</p>
+</div></section>
+
+<section class="slide" id="s-p00" data-t="Prompt 00"><div class="in">
+  <h2>As regras vêm primeiro, uma vez só</h2>
+  <div class="card hi"><h3>Um contrato no início da conversa</h3><p class="soft">O Prompt 00 fixa papel e regras. Elas valem até o fim, e os prompts das etapas ficam curtos: só tarefa e formato.</p></div>
+  <p class="soft">Três das onze regras, como aparecem no prompt:</p>
+  <p class="ia">Redação oficial: copie o texto do PC palavra por palavra.
+Projeto Integrador: só insumos. Não crie tema gerador.
+Tempo: toda aula tem 20 min de intervalo. As somas têm que fechar.</p>
+</div></section>
+
+<section class="slide dark" id="s-demo" data-t="Demonstração"><div class="in">
+  <h2>Demonstração ao vivo: UC6 do Cozinheiro</h2>
+  <div class="big">
+    <div><p>108h</p><p class="soft">de carga horária</p></div>
+    <div><p>2</p><p class="soft">indicadores</p></div>
+    <div><p>6</p><p class="soft">conhecimentos</p></div>
+    <div><p>6</p><p class="soft">habilidades</p></div>
+    <div><p>5</p><p class="soft">atitudes e valores</p></div>
+  </div>
+  <p class="mao">vamos rodar juntos: 00 → 01 → 02-A</p>
+</div></section>
+
+<section class="slide" id="s-erros" data-t="Onde a IA erra"><div class="in">
+  <h2>Onde a IA costuma errar</h2>
+  <div class="cols2">
+    <div class="card err"><i>!</i><div><h3>Parafraseia a redação oficial</h3><p class="soft">Confira com Ctrl+F no PC. Correção: C1</p></div></div>
+    <div class="card err"><i>!</i><div><h3>Erra a soma do tempo</h3><p class="soft">220 ou 190 min de atividades, mais 20 de intervalo. Correção: C2</p></div></div>
+    <div class="card err"><i>!</i><div><h3>Transforma o PI em tema gerador</h3><p class="soft">No plano da UC, o PI é só destino de insumos. Correção: C3</p></div></div>
+    <div class="card err"><i>!</i><div><h3>Inventa ou traz elemento de outra UC</h3><p class="soft">Compare com os códigos da análise do PC. Correção: C5</p></div></div>
+  </div>
+  <p class="mao">a resposta parece boa? confira mesmo assim.</p>
+</div></section>
+
+<section class="slide" id="s-pratica" data-t="Mão na massa"><div class="in">
+  <h2>Mão na massa: do seu PC até a Aula 01</h2>
+  <div class="cols2">
+    <div class="card"><h3>Tenha em mãos</h3><ul class="l"><li>O PC em .docx ou .pdf</li><li>Número e nome da UC</li><li>Carga horária e padrão de aula (4h ou 3h30)</li><li>Recursos e ambientes disponíveis</li><li>Perfil da turma, sem nomes</li></ul></div>
+    <div class="card hi"><h3>O caminho</h3><ul class="l"><li>00: regras e anexo do PC</li><li>01: análise, conferida com Ctrl+F</li><li>02-A ou 02-B: plano geral da UC</li><li>03: seu recorte e o mapa de aulas</li><li>04: só a Aula 01</li></ul></div>
+  </div>
+  <p class="mao">meta: Aula 01 pronta e revisada. o resto, em casa, com CONTINUAR.</p>
+</div></section>
+
+<section class="slide" id="s-checklist" data-t="Checklist"><div class="in">
+  <h2>Antes de registrar, confira</h2>
+  <div class="cols2">
+    <ul class="l"><li>Redação oficial igual ao PC, palavra por palavra</li><li>Só elementos da UC planejada</li><li>Atividades somam 220 ou 190 min, mais 20 de intervalo</li><li>Soma das aulas fecha com a sua carga horária</li></ul>
+    <ul class="l"><li>Tem prática e participação ativa, não só exposição</li><li>Avaliação mostra quem precisa de apoio</li><li>PI aparece só como insumo</li><li>Nenhum dado pessoal ou sensível de aluno</li></ul>
+  </div>
+  <p class="mao">e a pergunta final: essa aula funciona com a minha turma?</p>
+</div></section>
+
+<section class="slide" id="s-sozinho" data-t="Continuar sozinho"><div class="in">
+  <h2>Como continuar sozinho</h2>
+  <div class="cols2">
+    <div class="card"><h3>Próxima aula</h3><p class="soft">Na mesma conversa, digite CONTINUAR. Cada resposta traz uma aula; depois da última, vem a revisão geral.</p></div>
+    <div class="card"><h3>Conversa longa ou IA esquecendo regras</h3><p class="soft">Peça o resumo de passagem (C6), abra uma conversa nova e cole o Prompt 00 com o resumo.</p></div>
+    <div class="card"><h3>Uma conversa por UC</h3><p class="soft">Misturar UCs na mesma conversa é o caminho mais curto para a IA trazer elemento de outra UC.</p></div>
+    <div class="card hi"><h3>Revisão no PCTD</h3><p class="soft">É da equipe, sem IA. Se for preciso, o docente replaneja só as aulas afetadas.</p></div>
+  </div>
+</div></section>
+
+<section class="slide dark" id="s-fim" data-t="Encerramento"><div class="in">
+  <p class="mao">obrigado!</p>
+  <h1 style="font-size:clamp(34px,5vw,64px)">A IA acelera o processo.<br><span style="color:#ff7a63">O docente qualifica a decisão.</span></h1>
+  <p class="soft">Profa. Ana Carolina Sartori · Prof. Me. Felipe A. Pires</p>
+</div></section>
+
+<section class="slide only-study" id="s-kit"><div class="in">
+  <h2>Prompts para copiar</h2>
+  <p class="soft">Cole em ordem, numa única conversa. Preencha todos os campos entre colchetes antes de enviar e confira cada resposta antes de seguir. Lembre: para IAs que não sejam o Copilot institucional, anexe só o PC.</p>
+  <div class="kit" id="kit"></div>
+  <h2 style="margin-top:12px">Prompts de correção rápida</h2>
+  <div class="scroll"><table id="corr"><tr><th>Código</th><th>Quando usar</th><th>Prompt</th><th></th></tr></table></div>
+</div></section>
+
+</div>
+
+<div class="pnav" role="toolbar" aria-label="Navegação dos slides">
+  <button type="button" id="prevB" aria-label="Slide anterior">←</button>
+  <span class="prog" id="prog">1 / 13</span>
+  <button type="button" id="nextB" aria-label="Próximo slide">→</button>
+  <button type="button" id="ovB">Slides</button>
+  <button type="button" id="fs">Tela cheia</button>
+  <button type="button" id="exitB">Estudar</button>
+</div>
+<div class="over" id="over" aria-label="Todos os slides"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- montador: mesmo texto do kit ---------- */
+const PAPEL='Você vai me apoiar no planejamento docente de uma Unidade Curricular (UC) de curso técnico do Senac. Vamos trabalhar em etapas, nesta mesma conversa. As regras abaixo valem para todas as suas respostas até o fim da conversa.';
+const RULES=[
+['Fonte','Fonte: use somente o PC que eu anexar e as informações que eu der. Não invente competência, indicador, conhecimento, habilidade, atitude ou valor.'],
+['Redação oficial','Redação oficial: ao citar indicadores, conhecimentos, habilidades, atitudes e valores, copie o texto do PC palavra por palavra, entre aspas. Não resuma, não corrija, não parafraseie. Todo texto novo que você criar (intencionalidade, problematização, atividades, descrições) é proposta e deve ser tratado como tal.'],
+['Códigos','Códigos: depois que você codificar os elementos da UC (I1, C1, H1, A1...), use os códigos nas tabelas de organização e o texto completo nos planos de aula.'],
+['UC indicada','UC indicada: o PC pode ter várias UCs. Trabalhe só com a UC que eu indicar; as outras servem apenas de contexto.'],
+['Projeto Integrador','Projeto Integrador: trate o PI só como destino de insumos (repertório, registros, critérios, práticas, produções parciais, evidências). Não crie tema gerador, desafio nem produto final de PI. Não use o conteúdo da UC de PI para planejar outra UC.'],
+['Lacunas','Lacunas: o que não estiver no PC, escreva "não localizado no PC". O que depende de decisão minha, escreva "a validar pelo docente" e continue.'],
+['Tempo','Tempo: toda aula tem 20 minutos de intervalo, fora do tempo pedagógico. Aula de 4h = 220 min pedagógicos. Aula de 3h30 = 190 min pedagógicos. Todas as somas de tempo e carga horária têm que fechar.'],
+['Marcas Formativas','Marcas Formativas: só cite se o documento DocTec10 (Marcas Formativas) estiver anexado nesta conversa. Sem ele, escreva "Marcas Formativas a validar com o DocTec10".'],
+['Dados','Dados: não peça nem use dados pessoais ou sensíveis de alunos.'],
+['Formato','Formato: linguagem objetiva, tabelas quando facilitarem a leitura, sem ícones.'],
+['Ritmo','Ritmo: não avance de etapa por conta própria. Termine cada resposta dizendo o que eu preciso validar e espere o próximo prompt.']
+];
+const UC='UC6 – Apresentar Produção da Cozinha Quente – Cozinha Nordestina e Festa Junina';
+const ETAPAS=[
+{nome:'PROMPT 01 — ANÁLISE DO PC',
+ tarefa:`Analise o PC anexado. UC que vou planejar: ${UC}.
+Não crie plano ainda.`,
+ formato:`Entregue:
+
+1. Identificação: curso, UC, carga horária, perfil docente, modalidade.
+2. Elementos oficiais da UC, copiados palavra por palavra, numa tabela com código:
+   - I1, I2... indicadores
+   - C1, C2... conhecimentos (se um conhecimento tiver subitens, mantenha-os no mesmo código)
+   - H1, H2... habilidades
+   - A1, A2... atitudes e valores
+3. Orientações metodológicas e de avaliação que o PC traz para esta UC.
+4. Recortes que podem virar aula e pontos que pedem prática ou problematização.
+5. Alertas: lacunas, trechos ambíguos e o que eu preciso decidir antes de seguir.
+
+Feche com um "Resumo para o planejamento" de no máximo 10 linhas.`},
+{nome:'PROMPT 02-A — SITUAÇÕES DE APRENDIZAGEM DA UC',
+ tarefa:`Com base na análise do Prompt 01, organize a ${UC} em Situações de Aprendizagem (SAs).
+Carga horária da UC: 108h
+Padrão de aula: [4h / 3h30]
+Se esta UC for a UC de Projeto Integrador, pare e me avise.`,
+ formato:`Entregue em 5 partes:
+
+1. Critério: quantas SAs, por quê e como a carga horária foi distribuída. A soma tem que fechar com a CH da UC, e cada SA tem que ser múltiplo do padrão de aula. Se não fechar, sinalize.
+2. Tabela geral: SA | nome | CH | contexto ou desafio do mundo do trabalho | produto ou evidência | indicadores (códigos) | tipo de insumo para o PI.
+3. Detalhe de cada SA: contexto, atividades práticas possíveis, códigos de conhecimentos, habilidades e atitudes mobilizados e uma justificativa de até 2 linhas.
+4. Cobertura: tabela com cada código (I, C, H, A) e as SAs em que aparece. Marque o que ficou fraco ou de fora.
+5. Alertas para o docente e a coordenação: SAs sobrecarregadas, lacunas e o que validar.
+
+Regras desta etapa: cada SA se organiza por contexto, desafio ou problema do mundo do trabalho, não por lista de conteúdos. Indicadores e elementos podem se repetir entre SAs.`},
+{nome:'PROMPT 03 — MEU PLANEJAMENTO INDIVIDUAL E MAPA DE AULAS',
+ tarefa:`Com base nas etapas anteriores, monte o meu planejamento individual.
+- Recorte que eu assumi (SA ou bloco): [NOME OU NÚMERO]
+- Carga horária sob minha responsabilidade: [XX h]
+- Padrão de aula: [4h / 3h30]
+- Formato: [presencial / remoto / híbrido]
+- Recursos disponíveis: [laboratório, equipamentos, softwares, visitas técnicas...]
+- Perfil da turma, sem dados pessoais: [ex.: noturno, maioria já atua na área, níveis diferentes]
+Trabalhe só com o meu recorte. Não reorganize a UC.`,
+ formato:`Siga os 7 movimentos:
+1. Contexto: confira os dados acima e aponte o que falta.
+2. Foco: o que este conjunto de aulas desenvolve, em até 2 linhas.
+3. Intencionalidade: o que o aluno será capaz de fazer ao final, ligado aos indicadores (códigos).
+4. Problematização: 2 opções de situação real do trabalho para abrir o recorte.
+5. Estratégias, atividades e recursos: práticas e com participação ativa dos alunos. Evite aula só expositiva.
+6. Fechamento e acompanhamento: como vou perceber quem acompanha e quem precisa de suporte, e quais evidências e entregas haverá.
+7. Revisão crítica: excesso de conteúdo, equilíbrio entre teoria e prática, viabilidade e pontos a validar.
+
+Feche com o MAPA DE AULAS em tabela: aula | CH | foco | indicadores (códigos) | conhecimentos (códigos) | atividade prática principal | entrega ou evidência | insumo para o PI.
+A soma das aulas tem que fechar com a minha carga horária. Se não fechar, sinalize "carga horária a validar" e não crie aula quebrada.`}
+];
+let etapa=0;
+$('#papel').textContent=PAPEL;
+$('#rules').innerHTML=RULES.map((r,i)=>`<label title="${esc(r[1])}"><input type="checkbox" id="r${i}" checked><span>${esc(r[0])}</span></label>`).join('');
+const HINTS=['Sem papel, a IA não sabe em que contexto está trabalhando.','Sem tarefa, a IA não sabe o que fazer nesta etapa.','Sem regras, a IA tende a parafrasear o PC e a preencher lacunas por conta própria.','Sem formato, a IA escolhe sozinha o que entregar e como.'];
+const ons=[1,2,3,4].map(i=>$('#on'+i));
+function loadEtapa(i){
+  etapa=i;$('#tarefa').value=ETAPAS[i].tarefa;$('#formato').value=ETAPAS[i].formato;
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',+b.dataset.e===i));
+  build();
+  $('#etq').textContent='Prompt '+['01','02-A','03'][i]+' · exemplo UC6 do Cozinheiro';
+  const hs=$('#prev').querySelectorAll('.h'),h=hs[hs.length-1],pv=$('#prev');
+  if(h)pv.scrollTo({top:Math.max(0,h.offsetTop-8),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+function build(){
+  const on=ons.map(c=>c.checked);
+  let html='',txt='';
+  const p00=[];
+  if(on[0])p00.push(['s1',PAPEL]);
+  if(on[2]){const rs=RULES.map((r,i)=>$('#r'+i).checked?r[1]:null).filter(Boolean);if(rs.length)p00.push(['s3',rs.map((r,i)=>(i+1)+'. '+r).join('\n')]);}
+  if(p00.length){html+='<span class="h">PROMPT 00 — REGRAS DA CONVERSA (cole uma vez)</span>'+p00.map(p=>`<span class="${p[0]}">${esc(p[1])}</span>`).join('');txt+='PROMPT 00 — REGRAS DA CONVERSA\n\n'+p00.map(p=>p[1]).join('\n\n')+'\n\nSe entendeu, responda apenas: "Regras registradas. Anexe o PC e envie o Prompt 01."';}
+  const pe=[];
+  if(on[1]&&$('#tarefa').value.trim())pe.push(['s2',$('#tarefa').value.trim()]);
+  if(on[3]&&$('#formato').value.trim())pe.push(['s4',$('#formato').value.trim()]);
+  const nm=ETAPAS[etapa].nome;
+  html+=`<span class="h">${esc(nm)}</span>`+(pe.length?pe.map(p=>`<span class="${p[0]}">${esc(p[1])}</span>`).join(''):'<span class="soft">Ligue a tarefa e o formato para montar o prompt desta etapa.</span>');
+  if(pe.length)txt+=(txt?'\n\n————————\n\n':'')+nm+'\n\n'+pe.map(p=>p[1]).join('\n\n');
+  if(!p00.length)html='<span class="h">PROMPT 00 — REGRAS DA CONVERSA (cole uma vez)</span><span class="soft">Ligue o papel e as regras.</span>'+html;
+  const prev=$('#prev');
+  prev.innerHTML=html;
+  prev.dataset.txt=txt;
+  const n=on.filter(Boolean).length;
+  $('#cnt').textContent=n+' de 4 partes';
+  on.forEach((v,i)=>{$('#m'+(i+1)).classList.toggle('ok',v);$('#pt'+(i+1)).classList.toggle('off',!v)});
+  const order=[0,2,1,3];const miss=order.find(i=>!on[i]);
+  const h=$('#hint');
+  h.textContent=miss===undefined?'Completo: Prompt 00 com papel e regras, e o prompt da etapa com tarefa e formato. É exatamente a estrutura do kit.':HINTS[miss];
+  h.style.color=miss===undefined?'var(--pen)':'var(--red)';
+}
+function setAll(v){ons.forEach(c=>c.checked=v);build()}
+document.querySelectorAll('#s-prompt input,#s-prompt textarea').forEach(el=>{el.addEventListener('input',build);el.addEventListener('change',build)});
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button[data-e]');if(b)loadEtapa(+b.dataset.e)});
+$('#allOn').onclick=()=>setAll(true);
+$('#allOff').onclick=()=>setAll(false);
+$('#reset').onclick=()=>{RULES.forEach((r,i)=>$('#r'+i).checked=true);loadEtapa(0);setAll(!document.body.classList.contains('present'))};
+
+async function copy(txt,btn){
+  let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true}catch(e){
+    try{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove()}catch(e2){}
+  }
+  const old=btn.textContent;btn.textContent=ok?'Copiado':'Selecione e copie';btn.classList.add('copied');
+  setTimeout(()=>{btn.textContent=old;btn.classList.remove('copied')},1600);
+}
+$('#copyP').onclick=e=>copy($('#prev').dataset.txt||'',e.currentTarget);
+
+/* ---------- kit ---------- */
+const KIT=[
+['Prompt 00 — Regras da conversa',`PROMPT 00 — REGRAS DA CONVERSA
+
+Você vai me apoiar no planejamento docente de uma Unidade Curricular (UC) de curso técnico do Senac. Vamos trabalhar em etapas, nesta mesma conversa. As regras abaixo valem para todas as suas respostas até o fim da conversa.
+
+1. Fonte: use somente o PC que eu anexar e as informações que eu der. Não invente competência, indicador, conhecimento, habilidade, atitude ou valor.
+2. Redação oficial: ao citar indicadores, conhecimentos, habilidades, atitudes e valores, copie o texto do PC palavra por palavra, entre aspas. Não resuma, não corrija, não parafraseie. Todo texto novo que você criar (intencionalidade, problematização, atividades, descrições) é proposta e deve ser tratado como tal.
+3. Códigos: depois que você codificar os elementos da UC (I1, C1, H1, A1...), use os códigos nas tabelas de organização e o texto completo nos planos de aula.
+4. UC indicada: o PC pode ter várias UCs. Trabalhe só com a UC que eu indicar; as outras servem apenas de contexto.
+5. Projeto Integrador: trate o PI só como destino de insumos (repertório, registros, critérios, práticas, produções parciais, evidências). Não crie tema gerador, desafio nem produto final de PI. Não use o conteúdo da UC de PI para planejar outra UC.
+6. Lacunas: o que não estiver no PC, escreva "não localizado no PC". O que depende de decisão minha, escreva "a validar pelo docente" e continue.
+7. Tempo: toda aula tem 20 minutos de intervalo, fora do tempo pedagógico. Aula de 4h = 220 min pedagógicos. Aula de 3h30 = 190 min pedagógicos. Todas as somas de tempo e carga horária têm que fechar.
+8. Marcas Formativas: só cite se o documento DocTec10 (Marcas Formativas) estiver anexado nesta conversa. Sem ele, escreva "Marcas Formativas a validar com o DocTec10".
+9. Dados: não peça nem use dados pessoais ou sensíveis de alunos.
+10. Formato: linguagem objetiva, tabelas quando facilitarem a leitura, sem ícones.
+11. Ritmo: não avance de etapa por conta própria. Termine cada resposta dizendo o que eu preciso validar e espere o próximo prompt.
+
+Se entendeu, responda apenas: "Regras registradas. Anexe o PC e envie o Prompt 01."`],
+['Prompt 01 — Análise do PC',`PROMPT 01 — ANÁLISE DO PC
+
+Analise o PC anexado. UC que vou planejar: [NÚMERO E NOME DA UC].
+Não crie plano ainda. Entregue:
+
+1. Identificação: curso, UC, carga horária, perfil docente, modalidade.
+2. Elementos oficiais da UC, copiados palavra por palavra, numa tabela com código:
+   - I1, I2... indicadores
+   - C1, C2... conhecimentos (se um conhecimento tiver subitens, mantenha-os no mesmo código)
+   - H1, H2... habilidades
+   - A1, A2... atitudes e valores
+3. Orientações metodológicas e de avaliação que o PC traz para esta UC.
+4. Recortes que podem virar aula e pontos que pedem prática ou problematização.
+5. Alertas: lacunas, trechos ambíguos e o que eu preciso decidir antes de seguir.
+
+Feche com um "Resumo para o planejamento" de no máximo 10 linhas.`],
+['Prompt 02-A — Situações de Aprendizagem (um docente na UC)',`PROMPT 02-A — SITUAÇÕES DE APRENDIZAGEM DA UC
+
+Com base na análise do Prompt 01, organize a UC [NÚMERO E NOME DA UC] em Situações de Aprendizagem (SAs).
+Carga horária da UC: [XX h ou "a localizar no PC"]
+Padrão de aula: [4h / 3h30]
+Se esta UC for a UC de Projeto Integrador, pare e me avise.
+
+Entregue em 5 partes:
+
+1. Critério: quantas SAs, por quê e como a carga horária foi distribuída. A soma tem que fechar com a CH da UC, e cada SA tem que ser múltiplo do padrão de aula. Se não fechar, sinalize.
+2. Tabela geral: SA | nome | CH | contexto ou desafio do mundo do trabalho | produto ou evidência | indicadores (códigos) | tipo de insumo para o PI.
+3. Detalhe de cada SA: contexto, atividades práticas possíveis, códigos de conhecimentos, habilidades e atitudes mobilizados e uma justificativa de até 2 linhas.
+4. Cobertura: tabela com cada código (I, C, H, A) e as SAs em que aparece. Marque o que ficou fraco ou de fora.
+5. Alertas para o docente e a coordenação: SAs sobrecarregadas, lacunas e o que validar.
+
+Regras desta etapa: cada SA se organiza por contexto, desafio ou problema do mundo do trabalho, não por lista de conteúdos. Indicadores e elementos podem se repetir entre SAs.`],
+['Prompt 02-B — Blocos de conhecimento (UC dividida entre docentes)',`PROMPT 02-B — BLOCOS DE CONHECIMENTO PARA DIVIDIR A UC
+
+Com base na análise do Prompt 01, proponha uma divisão da UC [NÚMERO E NOME DA UC] em blocos de conhecimento, para que cada docente escolha o que vai assumir.
+Carga horária da UC: [XX h]
+Padrão de aula: [4h / 3h30]
+Docentes: [QUANTIDADE]. Docente 1: [CH]. Docente 2: [CH]. Docente 3: [CH].
+Não organize em SAs e não feche a distribuição: quem escolhe são os docentes.
+
+Entregue em 5 partes:
+
+1. Critério de agrupamento: aderência, sequência lógica e complementaridade prática.
+2. Blocos: nome | conhecimentos (códigos) | habilidades e indicadores relacionados (códigos) | CH sugerida (múltiplo do padrão de aula) | tipo de prática | tipo de insumo para o PI.
+3. Mapa de escolha: combinações de blocos que fecham com a CH de cada docente, dependências entre blocos e ordem recomendada.
+4. Cobertura: todo código (I, C, H, A) aparece em pelo menos um bloco? Aponte o que ficou de fora.
+5. Alertas: sobreposições, blocos que dependem de outro e o que a equipe precisa combinar.`],
+['Prompt 03 — Planejamento individual e mapa de aulas',`PROMPT 03 — MEU PLANEJAMENTO INDIVIDUAL E MAPA DE AULAS
+
+Com base nas etapas anteriores, monte o meu planejamento individual.
+- Recorte que eu assumi (SA ou bloco): [NOME OU NÚMERO]
+- Carga horária sob minha responsabilidade: [XX h]
+- Padrão de aula: [4h / 3h30]
+- Formato: [presencial / remoto / híbrido]
+- Recursos disponíveis: [laboratório, equipamentos, softwares, visitas técnicas...]
+- Perfil da turma, sem dados pessoais: [ex.: noturno, maioria já atua na área, níveis diferentes]
+Trabalhe só com o meu recorte. Não reorganize a UC.
+
+Siga os 7 movimentos:
+1. Contexto: confira os dados acima e aponte o que falta.
+2. Foco: o que este conjunto de aulas desenvolve, em até 2 linhas.
+3. Intencionalidade: o que o aluno será capaz de fazer ao final, ligado aos indicadores (códigos).
+4. Problematização: 2 opções de situação real do trabalho para abrir o recorte.
+5. Estratégias, atividades e recursos: práticas e com participação ativa dos alunos. Evite aula só expositiva.
+6. Fechamento e acompanhamento: como vou perceber quem acompanha e quem precisa de suporte, e quais evidências e entregas haverá.
+7. Revisão crítica: excesso de conteúdo, equilíbrio entre teoria e prática, viabilidade e pontos a validar.
+
+Feche com o MAPA DE AULAS em tabela: aula | CH | foco | indicadores (códigos) | conhecimentos (códigos) | atividade prática principal | entrega ou evidência | insumo para o PI.
+A soma das aulas tem que fechar com a minha carga horária. Se não fechar, sinalize "carga horária a validar" e não crie aula quebrada.`],
+['Prompt 04 — Planejamento detalhado, uma aula por resposta',`PROMPT 04 — PLANEJAMENTO DETALHADO, UMA AULA POR RESPOSTA
+
+Gere o planejamento detalhado das aulas do meu MAPA DE AULAS, uma aula por resposta, na ordem do mapa.
+Nesta resposta: faça a conferência inicial (recorte, CH total, nº de aulas, CH e tempo pedagógico de cada aula) e gere só a Aula 01.
+Quando eu escrever CONTINUAR, gere a próxima aula no mesmo modelo. Depois da última aula, ao receber CONTINUAR, faça a revisão geral.
+
+Modelo de cada aula:
+
+PLANEJAMENTO DETALHADO – AULA XX
+- Curso | UC | SA ou bloco | Aula nº | CH da aula | Intervalo: 20 min | Tempo pedagógico: [CH em min − 20]
+- Nome da aula
+- Objetivos da aula: 2 a 4, dizendo o que o aluno vai fazer (não copie os conhecimentos)
+- Indicadores da aula: texto oficial completo
+- Conhecimentos, habilidades, atitudes e valores mobilizados: texto oficial completo, só os desta aula
+- Descrição para registro qualificado: um parágrafo formal e específico desta aula (foco, prática, mediação, acompanhamento, insumo para o PI)
+- Atividades (3 a 6), em tabela: atividade | estratégia | desenvolvimento | ação dos alunos | papel do docente | evidência | insumo para o PI
+- Sequência com tempo, em tabela: momento | tempo | ação | finalidade. Inclua uma linha "Intervalo – 20 min – não pedagógico". As atividades somam o tempo pedagógico; com o intervalo, a soma fecha a CH da aula. Mostre a soma.
+- Recursos didáticos
+- Marcas Formativas: só as mais evidentes, cada uma com a atividade e a evidência observável (conforme a regra 8 do Prompt 00)
+- Avaliação: tipo (diagnóstica, formativa, somativa), critérios simples de observação, instrumento, como identificar quem precisa de apoio, devolutiva
+- Vínculo com o PI: insumos que a aula gera e o momento do PI que alimenta; sem dados do PI, escreva "vínculo com PI a validar no planejamento integrado"
+- Entregas: nome, formato, individual ou grupo, finalidade
+
+Não repita a mesma descrição, avaliação ou vínculo com o PI em todas as aulas. Cada aula tem de ser própria do seu foco.
+Feche cada resposta com: "Aula XX concluída. Próxima: Aula YY. Responda CONTINUAR."
+
+Revisão geral (depois da última aula), em tabela critério | situação | ajuste: coerência com o PC e com o mapa; redação oficial preservada; intervalo e somas de tempo em todas as aulas; progressão entre aulas; teoria e prática; participação ativa; mundo do trabalho; acompanhamento; PI só como insumo; sobreposições; o que validar com a coordenação.`]
+];
+
+$('#kit').innerHTML=KIT.map((k,i)=>`<div class="pr"><header><b>${esc(k[0])}</b><button type="button" data-k="${i}">Copiar</button></header><details ${i<2?'open':''}><summary>Ver o prompt</summary><pre>${esc(k[1])}</pre></details></div>`).join('');
+$('#kit').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)copy(KIT[+b.dataset.k][1],b)});
+const CORR=[
+['C1','Redação oficial alterada','Você alterou a redação de [CÓDIGO, ex.: I2]. Volte ao texto do PC, palavra por palavra, e refaça só essa parte.'],
+['C2','Tempo não fecha','A soma da sequência da Aula [XX] não fecha: o tempo pedagógico é [220/190] min mais 20 min de intervalo. Refaça só a tabela de sequência e mostre a soma.'],
+['C3','PI virou tema ou desafio','Você criou tema, desafio ou produto de PI. Reescreva o vínculo com o PI só como insumo (registro, critério, prática, produção parcial, evidência).'],
+['C4','Aula expositiva demais','A Aula [XX] está expositiva demais. Troque [ATIVIDADE] por uma prática em que os alunos [produzam / analisem / testem] algo, mantendo o tempo.'],
+['C5','Elemento de outra UC','Você usou elementos que não são da UC [NÚMERO]. Remova e use só os códigos desta UC.'],
+['C6','Conversa longa ou IA esquecendo regras','Faça um resumo de passagem com: UC, códigos e textos oficiais usados, organização (SAs ou blocos), meu recorte, mapa de aulas e as aulas já geradas (só os títulos). Vou abrir uma conversa nova com ele.'],
+['C7','Texto genérico','A descrição da Aula [XX] está genérica. Reescreva citando a atividade principal, o que o aluno produz e como eu acompanho.'],
+['C8','Passar para o modelo','Reapresente a Aula [XX] só como texto corrido nas seções do modelo, sem comentários antes nem depois, para eu colar no documento oficial.']
+];
+
+$('#corr').insertAdjacentHTML('beforeend',CORR.map((c,i)=>`<tr><td><b>${c[0]}</b></td><td>${esc(c[1])}</td><td>${esc(c[2])}</td><td><button type="button" data-c="${i}">Copiar</button></td></tr>`).join(''));
+$('#corr').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(b)copy(CORR[+b.dataset.c][2],b)});
+
+/* ---------- apresentação ---------- */
+const slides=[...document.querySelectorAll('.slide:not(.only-study)')];
+slides.forEach(s=>{
+  let i=0;
+  for(const el of s.querySelector('.in').children){
+    if(el.matches('.cols2,.cols4,.flow,.big,.mont')){
+      el.classList.add('anim');el.style.setProperty('--i',i++);
+      for(const c of el.children){c.classList.add('anim');c.style.setProperty('--i',i++)}
+    }else{el.classList.add('anim');el.style.setProperty('--i',i++)}
+  }
+});
+let cur=0;
+const root=document.documentElement;
+function fit(){
+  const k=Math.min(window.innerWidth/1280,window.innerHeight/720)*0.94;
+  root.style.setProperty('--k',k.toFixed(4));
+}
+function show(i){
+  const n=Math.max(0,Math.min(slides.length-1,i));
+  if(n===cur&&slides[n].classList.contains('cur'))return;
+  root.style.setProperty('--dx',(n>=cur?48:-48)+'px');
+  const old=slides[cur];
+  slides.forEach(s=>s.classList.remove('leaving'));
+  if(old!==slides[n]&&old.classList.contains('cur')){old.classList.remove('cur');old.classList.add('leaving');setTimeout(()=>old.classList.remove('leaving'),460)}
+  cur=n;
+  const s=slides[n];s.classList.remove('cur');void s.offsetWidth;s.classList.add('cur');
+  $('#prog').textContent=(n+1)+' / '+slides.length;
+  $('#bar').style.width=((n+1)/slides.length*100)+'%';
+  if(s.id==='s-prompt'&&!s.dataset.seen){s.dataset.seen='1';setAll(false)}
+}
+function mode(m){
+  const p=m==='present';
+  document.body.classList.toggle('present',p);
+  document.body.classList.toggle('study',!p);
+  $('#mPresent').classList.toggle('on',p);$('#mStudy').classList.toggle('on',!p);
+  closeOver();
+  if(p){fit();slides.forEach(s=>s.classList.remove('cur','leaving'));delete $('#s-prompt').dataset.seen;show(cur)}
+  else{setAll(true);if(document.fullscreenElement){document.exitFullscreen().catch(()=>{})}}
+  try{history.replaceState(null,'',p?'#apresentar':'#estudar')}catch(e){}
+}
+const over=$('#over');
+over.innerHTML=slides.map((s,i)=>`<button type="button" data-s="${i}"><small>${i+1}</small>${esc(s.dataset.t||'')}</button>`).join('');
+function openOver(){over.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('here',i===cur));over.classList.add('open');over.querySelector('.here')?.focus()}
+function closeOver(){over.classList.remove('open')}
+over.addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(b){closeOver();show(+b.dataset.s)}});
+$('#ovB').onclick=()=>over.classList.contains('open')?closeOver():openOver();
+$('#mPresent').onclick=()=>mode('present');
+$('#mStudy').onclick=()=>mode('study');
+$('#exitB').onclick=()=>mode('study');
+$('#prevB').onclick=()=>show(cur-1);
+$('#nextB').onclick=()=>show(cur+1);
+$('#fs').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){}};
+document.addEventListener('keydown',e=>{
+  if(!document.body.classList.contains('present'))return;
+  const t=e.target,tg=t.tagName;
+  if(e.key==='Escape'){if(over.classList.contains('open'))closeOver();return}
+  if(tg==='TEXTAREA'||tg==='SELECT')return;
+  if(over.classList.contains('open'))return;
+  const free=t===document.body;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||(e.key===' '&&free)){e.preventDefault();t.blur&&t.blur();show(cur+1)}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();t.blur&&t.blur();show(cur-1)}
+  else if(e.key==='Home'){show(0)}else if(e.key==='End'){show(slides.length-1)}
+  else if((e.key==='g'||e.key==='G')&&free){openOver()}
+});
+let tx=null;
+document.addEventListener('touchstart',e=>{if(document.body.classList.contains('present'))tx=e.touches[0].clientX},{passive:true});
+document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>60&&!e.target.closest('textarea,.mont'))show(cur+(dx<0?1:-1))},{passive:true});
+const ro=new ResizeObserver(fit);ro.observe(document.body);
+loadEtapa(0);setAll(true);
+mode(location.hash==='#apresentar'?'present':'study');
+}
+</script>
+</body>
+</html>
